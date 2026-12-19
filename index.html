@@ -99,6 +99,7 @@
   .board{display:grid; gap:8px; width:100%; height:100%}
   .board[data-b="4"]{gap:7px}
   .board[data-b="5"]{gap:6px}
+  .board[data-b="6"]{gap:5px}
   .cell{
     background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:0;
     display:flex; align-items:center; justify-content:center; cursor:pointer;
@@ -106,6 +107,15 @@
   }
   .board[data-b="4"] .cell{border-radius:12px}
   .board[data-b="5"] .cell{border-radius:10px}
+  .board[data-b="6"] .cell{border-radius:8px}
+  .names{display:flex; flex-wrap:wrap; gap:8px}
+  .namefield{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:0 0 0 12px; flex:1 1 150px; min-width:0}
+  .view > .namefield{flex:none} /* in a column layout the 150px basis would become height */
+  .namefield:focus-within{border-color:var(--line-hi)}
+  .namefield .lbl{color:var(--muted); font-size:12px; white-space:nowrap}
+  .namefield input{flex:1; min-width:0; width:100%; font:inherit; font-size:16px; background:transparent; color:var(--text); border:0; padding:10px 12px 10px 0; outline:none}
+  .score .nm{color:var(--text); margin-right:4px}
+  .ver{color:var(--muted); font-size:11px; text-align:center; opacity:.7}
   .cell:disabled{cursor:default}
   .cell:not(:disabled):hover{border-color:var(--line-hi); background:var(--panel-hi)}
   .cell:focus-visible{outline:2px solid var(--line-hi); outline-offset:2px}
@@ -175,6 +185,7 @@
   <section class="view" id="setup" hidden>
     <div class="topbar"><button type="button" class="link" id="setupBack">‹ Back</button></div>
     <h2>Create an online game</h2>
+    <label class="namefield"><span class="lbl">Your name</span><input id="setupName" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="optional"></label>
     <div class="controls">
       <div class="seg" role="group" aria-label="Number of players">
         <span class="lbl">Players</span>
@@ -227,7 +238,10 @@
       </div>
     </div>
 
+    <div class="names" id="localNames" hidden></div>
+
     <div class="view" id="lobby" hidden>
+      <label class="namefield" id="myNameField"><span class="lbl">Your name</span><input id="myName" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="optional"></label>
       <div class="seatlist" id="seatList"></div>
       <button type="button" class="btn primary" id="startBtn">Start game</button>
     </div>
@@ -249,6 +263,7 @@
       <button type="button" class="btn" id="newRound">New round</button>
     </div>
   </section>
+  <p class="ver">Version 2 · 4 in a row · names</p>
 </main>
 
 <!-- Share panel -->
@@ -274,9 +289,11 @@
 // ENGINE START: pure game logic and AI (no DOM access)
 // Players are indices 0..n-1 (0 = X, 1 = O, 2 = Triangle, 3 = Square).
 // marks[p] is the queue of player p's cells, oldest first.
-const MAX_MARKS = 3;
-const WIN_LEN = 3;
-const BOARD_FOR = { 2:3, 3:4, 4:5 }; // board side length per player count
+const MAX_MARKS = 4;
+const WIN_LEN = 4;
+const BOARD_FOR = { 2:4, 3:5, 4:6 }; // board side length per player count
+// Horizon heuristic weight for an open line holding k of the player's surviving marks.
+const LINE_WEIGHT = Array.from({ length:WIN_LEN }, (_, k) => k === 0 ? 0 : k === WIN_LEN - 1 ? 20 : k === WIN_LEN - 2 ? 4 : 1);
 
 function makeGame(n){
   const B = BOARD_FOR[n], K = WIN_LEN, size = B * B;
@@ -332,39 +349,14 @@ function lineScore(G, m, p){
   for (const L of G.lines){
     if (L.some(c => others.has(c))) continue;
     const k = L.filter(c => mine.includes(c)).length;
-    s += k === 2 ? 10 : k === 1 ? 1 : 0;
+    s += LINE_WEIGHT[k] || 0;
   }
   return s;
 }
 
 const WIN = 1000;
 
-// ----- 2 players: negamax with alpha-beta (unchanged behaviour) -----
-function evaluate2(G, m, p){ return lineScore(G, m, p) - lineScore(G, m, nextPlayer(G, p)); }
-function negamax(G, m, p, depth, alpha, beta, ply){
-  if (depth === 0) return evaluate2(G, m, p);
-  let best = -Infinity;
-  for (const c of legalMoves(G, m)){
-    const nm = applyMove(G, m, p, c).marks;
-    const v = winningLine(G, nm[p], c) ? WIN - ply : -negamax(G, nm, nextPlayer(G, p), depth - 1, -beta, -alpha, ply + 1);
-    if (v > best) best = v;
-    if (v > alpha) alpha = v;
-    if (alpha >= beta) break;
-  }
-  return best;
-}
-function bestMove2(G, m, p, depth, rand){
-  let best = -Infinity, cands = [];
-  for (const c of legalMoves(G, m)){
-    const nm = applyMove(G, m, p, c).marks;
-    const v = winningLine(G, nm[p], c) ? WIN : -negamax(G, nm, nextPlayer(G, p), depth - 1, -Infinity, Infinity, 1);
-    if (v > best){ best = v; cands = [c]; }
-    else if (v === best) cands.push(c);
-  }
-  return cands[Math.floor(rand() * cands.length)];
-}
-
-// ----- 3-4 players: "paranoid" search (the mover against everyone else) -----
+// ----- "paranoid" search (the mover against everyone else; with 2 players this is plain minimax) -----
 // Iterative deepening under a time budget, so the page never freezes for long.
 const ABORT = {};
 function evalParanoid(G, m, root){
@@ -458,7 +450,6 @@ function cpuMove(G, m, p, level, rand = Math.random){
     return w !== null ? w : randomMove();
   }
   if (level === 'medium' && rand() < 0.3) return randomMove();
-  if (G.n === 2) return bestMove2(G, m, p, level === 'medium' ? 4 : 9, rand);
   return level === 'medium'
     ? bestMoveMulti(G, m, p, G.n, 150, rand)   // about one full turn cycle ahead
     : bestMoveMulti(G, m, p, 8, 400, rand);    // as deep as 0.4 s allows
@@ -509,10 +500,30 @@ const store = {
   del(k){ try { localStorage.removeItem(k); } catch {} },
 };
 
+// Player names are untrusted text (they travel between phones): strip control and direction
+// characters, squash spaces, cap at 16 characters, and only ever display them with textContent.
+const NAME_MAX = 16;
+function cleanName(v){
+  if (typeof v !== 'string') return '';
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, NAME_MAX).join('').trim();
+}
+S.localNames = (() => {
+  try { const a = JSON.parse(store.get('ittt-local-names') || '[]'); return [0, 1, 2, 3].map(i => cleanName(Array.isArray(a) ? a[i] : '')); }
+  catch { return ['', '', '', '']; }
+})();
+// The name a player typed ('' if none; computer seats have none).
+function customName(i){
+  if (isCpuSeat(i)) return '';
+  return NET ? ((S.seats && S.seats[i] && S.seats[i].name) || '') : (S.localNames[i] || '');
+}
+// How a player is called in messages: their name, "Computer (O)", or the symbol name.
+function who(i){ return isCpuSeat(i) ? `Computer (${NAME[i]})` : (customName(i) || NAME[i]); }
+
 function showView(v){
   for (const id of ['home', 'setup', 'game']) $(id).hidden = id !== v;
-  if (v !== 'game') $('rules').textContent = 'Each player keeps only 3 marks. Placing a 4th removes your oldest one. No draws: first to 3 in a row wins.';
-  if (v === 'setup') renderSetup();
+  if (v !== 'game') $('rules').textContent = `Each player keeps only ${MAX_MARKS} marks. Placing a ${MAX_MARKS + 1}th removes your oldest one. No draws: first to ${WIN_LEN} in a row wins.`;
+  if (v === 'setup'){ $('setupName').value = cleanName(store.get('ittt-myname') || ''); renderSetup(); }
 }
 
 // ----- seats and turns -----
@@ -555,7 +566,7 @@ function buildScores(){
   for (let i = 0; i < S.n; i++){
     const d = document.createElement('div');
     d.className = 'score ' + CLS[i];
-    d.innerHTML = `<span class="who"><b class="sym ${CLS[i]}">${SYM[i]}</b><span class="tag"></span></span><span class="n">0</span>`;
+    d.innerHTML = `<span class="who"><b class="sym ${CLS[i]}">${SYM[i]}</b><span class="nm"></span><span class="tag"></span></span><span class="n">0</span>`;
     scoresEl.appendChild(d);
   }
 }
@@ -687,6 +698,7 @@ function render(){
   // scores and turn indicator
   [...scoresEl.children].forEach((el, p) => {
     el.querySelector('.n').textContent = S.scores[p] ?? 0;
+    el.querySelector('.nm').textContent = customName(p);
     el.querySelector('.tag').textContent = scoreTag(p);
     el.classList.toggle('active', !won && S.turn === p && (!NET || S.phase === 'playing'));
   });
@@ -700,9 +712,7 @@ function render(){
     statusEl.appendChild(h);
   }
 
-  $('rules').textContent = n === 2
-    ? 'Each player keeps only 3 marks. Placing a 4th removes your oldest one (shown dimmed). No draws: first to 3 in a row wins.'
-    : `${n} players on a ${G.B}×${G.B} board. Each player keeps only 3 marks; placing a 4th removes your oldest one (shown dimmed). No draws: first to 3 in a row wins.`;
+  $('rules').textContent = `${n} players on a ${G.B}×${G.B} board. Each player keeps only ${G.M} marks; placing a ${G.M + 1}th removes your oldest one (shown dimmed). No draws: first to ${G.K} in a row wins.`;
 
   const nr = $('newRound');
   nr.classList.toggle('primary', won);
@@ -739,6 +749,8 @@ function render(){
   }
   renderLobby();
   renderOffline();
+  renderLocalNames();
+  renderMyName();
 }
 
 function scoreTag(p){
@@ -759,13 +771,11 @@ function localStatus(){
   const n = S.n, t = S.turn;
   if (S.winner !== null){
     const w = S.winner;
-    const msg = n === 2
-      ? (S.mode === 'cpu' ? (w === S.human ? 'You win!' : 'Computer wins') : `${NAME[w]} wins!`)
-      : `${NAME[w]}${isCpuSeat(w) ? ' (computer)' : ''} wins!`;
+    const msg = n === 2 && S.mode === 'cpu' ? (w === S.human ? 'You win!' : 'Computer wins') : `${who(w)} wins!`;
     return [msg, 'Press New round to play again'];
   }
-  if (isCpuTurn()) return [n === 2 ? 'Computer is thinking…' : `${NAME[t]} (computer) is thinking…`, ''];
-  const msg = n === 2 && S.mode === 'cpu' ? `Your move (${NAME[t]})` : `${NAME[t]} to move`;
+  if (isCpuTurn()) return [n === 2 ? 'Computer is thinking…' : `${who(t)} is thinking…`, ''];
+  const msg = n === 2 && S.mode === 'cpu' ? `Your move (${NAME[t]})` : `${who(t)} to move`;
   return [msg, S.marks[t].length === S.G.M ? 'Your dimmed mark vanishes when you place a new one' : ''];
 }
 
@@ -783,7 +793,7 @@ function onlineStatus(){
   }
   if (S.winner !== null){
     const w = S.winner;
-    const msg = w === me ? 'You win!' : `${NAME[w]}${isCpuSeat(w) ? ' (computer)' : ''} wins!`;
+    const msg = w === me ? 'You win!' : `${who(w)} wins!`;
     return [msg, svc || (host ? 'Press New round to play again' : 'Waiting for the host to start a new round')];
   }
   const s = S.seats[t];
@@ -791,21 +801,22 @@ function onlineStatus(){
     if (S.pending) return ['Sending your move…', ''];
     return [`Your move (${NAME[t]})`, svc || (S.marks[t].length === S.G.M ? 'Your dimmed mark vanishes when you place a new one' : '')];
   }
-  if (s.kind === 'cpu') return [`${NAME[t]} (computer) is thinking…`, svc];
+  if (s.kind === 'cpu') return [`${who(t)} is thinking…`, svc];
   if (s.kind === 'open') return [`Waiting for someone to take ${NAME[t]}'s seat…`, svc || (host ? 'Tap Share to invite a player.' : '')];
-  if (s.kind === 'human' && !s.on) return [`Waiting for ${NAME[t]} to reconnect…`, svc || 'They can reopen the game link to rejoin.'];
-  return [`${NAME[t]} to move`, svc || (me < 0 ? 'You are watching' : '')];
+  if (s.kind === 'human' && !s.on) return [`Waiting for ${who(t)} to reconnect…`, svc || 'They can reopen the game link to rejoin.'];
+  return [`${who(t)} to move`, svc || (me < 0 ? 'You are watching' : '')];
 }
 
 function seatReady(s){ return s.kind === 'host' || s.kind === 'cpu' || (s.kind === 'human' && s.on); }
 
 function seatLabel(i){
-  const s = S.seats[i], me = i === NET.mySeat;
-  if (s.kind === 'host') return me ? 'You (host)' : 'Host';
+  const s = S.seats[i], me = i === NET.mySeat, nm = s.name || '';
+  if (s.kind === 'host') return me ? (nm ? `${nm} (you, host)` : 'You (host)') : (nm ? `${nm} (host)` : 'Host');
   if (s.kind === 'cpu') return 'Computer';
   if (s.kind === 'open') return 'Waiting for a player…';
-  if (me) return 'You';
-  return s.on ? 'Player joined' : 'Player (offline)';
+  if (me) return nm ? `${nm} (you)` : 'You';
+  if (!s.on) return (nm || 'Player') + ' (offline)';
+  return nm || 'Player joined';
 }
 
 function renderLobby(){
@@ -857,7 +868,7 @@ function renderOffline(){
     sym.textContent = SYM[i] + ' ';
     const st = document.createElement('span');
     st.className = 'st';
-    st.textContent = 'is offline';
+    st.textContent = (S.seats[i].name ? S.seats[i].name + ' ' : '') + 'is offline';
     left.append(sym, st);
     const btns = document.createElement('span');
     btns.className = 'row';
@@ -875,6 +886,64 @@ function renderOffline(){
   }
 }
 
+// Local games: one name field per human seat. Rebuilt only when the seats change, so typing keeps focus.
+let namesSig = '';
+function renderLocalNames(){
+  const box = $('localNames');
+  if (NET){ box.hidden = true; namesSig = ''; return; }
+  const seats = [];
+  for (let i = 0; i < S.n; i++) if (!isCpuSeat(i)) seats.push(i);
+  const solo = S.n === 2 && S.mode === 'cpu';
+  const sig = S.n + S.mode + seats.join(',');
+  box.hidden = !seats.length;
+  if (sig === namesSig) return;
+  namesSig = sig;
+  box.innerHTML = '';
+  for (const i of seats){
+    const f = document.createElement('label');
+    f.className = 'namefield';
+    const sym = document.createElement('b');
+    sym.className = 'sym ' + CLS[i];
+    sym.textContent = SYM[i];
+    const inp = document.createElement('input');
+    inp.maxLength = NAME_MAX;
+    inp.autocomplete = 'off';
+    inp.spellcheck = false;
+    inp.setAttribute('autocapitalize', 'words');
+    inp.setAttribute('enterkeyhint', 'done');
+    inp.placeholder = solo ? 'Your name' : `${NAME[i]}'s name`;
+    inp.setAttribute('aria-label', solo ? 'Your name' : `Name for ${NAME[i]}`);
+    inp.value = S.localNames[i];
+    inp.addEventListener('input', () => {
+      S.localNames[i] = cleanName(inp.value);
+      store.set('ittt-local-names', JSON.stringify(S.localNames));
+      render();
+    });
+    f.append(sym, inp);
+    box.appendChild(f);
+  }
+}
+
+// Online waiting room: "Your name" for the host and every seated player.
+function renderMyName(){
+  const show = !!NET && S.phase === 'lobby' && !!S.seats && Number.isInteger(NET.mySeat) && NET.mySeat >= 0;
+  $('myNameField').hidden = !show;
+  const inp = $('myName');
+  if (show && document.activeElement !== inp) inp.value = (S.seats[NET.mySeat] && S.seats[NET.mySeat].name) || '';
+}
+let nameTimer = 0;
+$('myName').addEventListener('input', () => {
+  const v = cleanName($('myName').value);
+  store.set('ittt-myname', v);
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => {
+    if (!NET || !S.seats) return;
+    if (NET.role === 'host'){ if (S.seats[0]){ S.seats[0].name = v; broadcast(); render(); } }
+    else sendToHost({ t:'name', name:v });
+  }, 300);
+});
+$('setupName').addEventListener('input', () => store.set('ittt-myname', cleanName($('setupName').value)));
+
 function renderSetup(){
   document.querySelectorAll('[data-ocount]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ocount === S.oN));
   document.querySelectorAll('[data-olevel]').forEach(b => b.setAttribute('aria-pressed', b.dataset.olevel === S.oLevel));
@@ -883,7 +952,7 @@ function renderSetup(){
 // ---------- ONLINE (PeerJS, phone to phone) ----------
 // The host's device holds the real game state: guests send moves, the host checks them with the
 // same rules, runs the computer seats and sends the whole state back to everyone.
-const PEER_PREFIX = 'inf-ttt-v1-';
+const PEER_PREFIX = 'inf-ttt-v2-'; // v2: 4 in a row and names; never meets v1 pages
 const CODE_RE = /^#play-([A-HJ-NP-Z2-9]{8})$/i;
 const STALE_MS = 15000;
 
@@ -899,7 +968,7 @@ function clearHash(){ history.replaceState(null, '', location.pathname + locatio
 function onlineAvailable(){ return typeof Peer === 'function'; }
 
 function snapshot(){
-  return { t:'state', v:1, n:S.n, level:S.level, phase:S.phase, seats:S.seats, marks:S.marks,
+  return { t:'state', v:2, n:S.n, level:S.level, phase:S.phase, seats:S.seats, marks:S.marks,
            turn:S.turn, round:S.round, scores:S.scores, winner:S.winner, line:S.line };
 }
 function broadcast(){
@@ -908,7 +977,7 @@ function broadcast(){
   for (const conn of NET.conns.keys()){
     if (conn.open){ try { conn.send(snap); } catch {} }
   }
-  store.set('ittt-host-' + NET.code, JSON.stringify({ tokens:NET.tokens, snap }));
+  store.set('ittt2-host-' + NET.code, JSON.stringify({ tokens:NET.tokens, snap }));
 }
 
 function validSnap(s){
@@ -932,7 +1001,7 @@ function applySnap(s){
   if (!S.G || S.G.n !== s.n){ S.n = s.n; S.G = makeGame(s.n); buildBoard(); buildScores(); }
   const changed = JSON.stringify(s.marks) !== JSON.stringify(S.marks);
   S.level = s.level; S.phase = s.phase;
-  S.seats = s.seats.map(x => ({ kind:x.kind, on:!!x.on }));
+  S.seats = s.seats.map(x => ({ kind:x.kind, on:!!x.on, name:cleanName(x.name) }));
   S.marks = s.marks.map(q => q.slice());
   S.turn = s.turn; S.round = s.round; S.scores = s.scores.slice();
   S.winner = s.winner; S.line = s.line ? s.line.slice() : null;
@@ -951,7 +1020,7 @@ function leaveOnline(keepHash){
   NET = null;
   net.timers.forEach(clearInterval);
   if (net.role === 'host'){
-    store.del('ittt-host-' + net.code);
+    store.del('ittt2-host-' + net.code);
     for (const conn of net.conns.keys()) if (conn.open){ try { conn.send({ t:'ended' }); } catch {} }
   }
   const peer = net.peer;
@@ -968,7 +1037,9 @@ function createGame(){
   $('setupErr').textContent = '';
   leaveOnline(true);
   S.n = S.oN; S.G = makeGame(S.n); S.level = S.oLevel;
-  S.seats = Array.from({ length:S.n }, (_, i) => ({ kind:i === 0 ? 'host' : 'open', on:i === 0 }));
+  const myName = cleanName($('setupName').value);
+  store.set('ittt-myname', myName);
+  S.seats = Array.from({ length:S.n }, (_, i) => ({ kind:i === 0 ? 'host' : 'open', on:i === 0, name:i === 0 ? myName : '' }));
   S.phase = 'lobby';
   buildBoard(); buildScores();
   startHost(randomCode(), {});
@@ -1043,16 +1114,18 @@ function hostOnData(net, conn, msg){
     const tok = typeof msg.token === 'string' && /^[a-z0-9]{20,64}$/.test(msg.token) ? msg.token : null;
     if (!tok){ try { conn.close(); } catch {} return; }
     info.token = tok;
+    info.name = cleanName(msg.name);
     let seat = Object.prototype.hasOwnProperty.call(net.tokens, tok) ? net.tokens[tok] : -1;
     if (seat >= 0 && !(S.seats[seat] && S.seats[seat].kind === 'human')){ delete net.tokens[tok]; seat = -1; }
     if (seat < 0){
       const free = S.seats.findIndex(s => s.kind === 'open');
-      if (free >= 0){ seat = free; net.tokens[tok] = free; S.seats[free] = { kind:'human', on:true }; }
+      if (free >= 0){ seat = free; net.tokens[tok] = free; S.seats[free] = { kind:'human', on:true, name:'' }; }
     }
     if (seat >= 0){
       // the same player reconnecting: retire their older connection quietly
       for (const [c, inf] of net.conns) if (c !== conn && inf.seat === seat){ inf.seat = -1; try { c.close(); } catch {} }
       S.seats[seat].on = true;
+      if (typeof msg.name === 'string') S.seats[seat].name = info.name;
     }
     info.seat = seat;
     try { conn.send({ t:'welcome', seat }); } catch {}
@@ -1063,6 +1136,9 @@ function hostOnData(net, conn, msg){
       && Number.isInteger(msg.cell) && legalMoves(S.G, S.marks).includes(msg.cell);
     if (ok) play(msg.cell);
     else { try { conn.send(snapshot()); } catch {} } // tell that guest the real state
+  } else if (msg.t === 'name'){
+    const s = info.seat >= 0 ? S.seats[info.seat] : null;
+    if (s && s.kind === 'human'){ s.name = cleanName(msg.name); broadcast(); render(); }
   } else if (msg.t === 'ping'){
     try { conn.send({ t:'pong' }); } catch {}
   }
@@ -1115,7 +1191,7 @@ function hostFreeSeat(i, cpu){
     // someone already watching (e.g. the same player on a different browser) takes the seat straight away
     for (const [c, inf] of NET.conns){
       if (inf.seat === -1 && inf.token && c.open){
-        inf.seat = i; NET.tokens[inf.token] = i; S.seats[i] = { kind:'human', on:true };
+        inf.seat = i; NET.tokens[inf.token] = i; S.seats[i] = { kind:'human', on:true, name:inf.name || '' };
         try { c.send({ t:'welcome', seat:i }); } catch {}
         break;
       }
@@ -1134,7 +1210,7 @@ function hostStart(){
 
 // ----- guest -----
 function guestToken(code){
-  const k = 'ittt-tok-' + code;
+  const k = 'ittt2-tok-' + code;
   let t = store.get(k);
   if (!t || !/^[a-z0-9]{20,64}$/.test(t)){ t = randomToken(); store.set(k, t); }
   return t;
@@ -1187,7 +1263,7 @@ function connectHost(net){
   conn.on('open', () => {
     if (NET !== net || net.conn !== conn) return;
     net.linked = true; net.seen = Date.now(); net.msg = '';
-    try { conn.send({ t:'hello', v:1, token:net.token }); } catch {}
+    try { conn.send({ t:'hello', v:2, token:net.token, name:cleanName(store.get('ittt-myname') || '') }); } catch {}
     render();
   });
   conn.on('data', msg => {
@@ -1362,7 +1438,7 @@ function route(){
   const code = m[1].toUpperCase();
   if (NET && NET.code === code) return true;
   let rec = null;
-  try { rec = JSON.parse(store.get('ittt-host-' + code) || 'null'); } catch {}
+  try { rec = JSON.parse(store.get('ittt2-host-' + code) || 'null'); } catch {}
   if (!(rec && resumeHost(code, rec))) startGuest(code);
   return true;
 }
