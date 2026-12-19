@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Infinite Tic-Tac-Toe</title>
+<meta name="description" content="Tic-tac-toe where each player keeps only 3 marks. Play on one device or online with friends on their own phones.">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tic-Tac-Toe">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel-hi:#1d212c; --line:#2a2f3d; --line-hi:#3a4152;
+    --text:#e6e8ee; --muted:#8a90a2; --err:#ff8a8a;
+    --x:#4cc9f0; --o:#f7b267; --t:#34d399; --s:#b794f6; --win:#7ee787;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html,body{margin:0;min-height:100%}
+  html{-webkit-text-size-adjust:100%; text-size-adjust:100%; background:var(--bg)}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; justify-content:center; min-height:100dvh;
+    padding:max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-tap-highlight-color:transparent;
+  }
+  .app{width:100%; max-width:440px; display:flex; flex-direction:column; gap:16px}
+  .view{display:flex; flex-direction:column; gap:16px}
+  h1{font-size:22px; margin:0; font-weight:650; letter-spacing:.2px}
+  h2{font-size:18px; margin:0; font-weight:620}
+  .rules{color:var(--muted); font-size:13px; margin:6px 0 0; line-height:1.45}
+
+  .big{
+    display:flex; flex-direction:column; align-items:flex-start; gap:4px; width:100%; text-align:left;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px;
+    color:var(--text); font:inherit; cursor:pointer; touch-action:manipulation;
+  }
+  .big b{font-size:17px}
+  .big span{color:var(--muted); font-size:13px; line-height:1.4}
+  .big:hover{border-color:var(--line-hi); background:var(--panel-hi)}
+
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:44px}
+  .topbar .right{display:flex; align-items:center; gap:8px}
+  .link{background:none; border:0; color:var(--muted); font:inherit; font-size:14px; padding:10px 4px; cursor:pointer; min-height:44px; touch-action:manipulation}
+  .link:hover{color:var(--text)}
+  .chip{font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:5px 10px; font-variant-numeric:tabular-nums; letter-spacing:.5px}
+  .dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--muted); margin-right:6px; vertical-align:1px}
+  .dot.on{background:var(--win)}
+
+  .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .seg{display:inline-flex; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:3px}
+  .seg .lbl{color:var(--muted); font-size:12px; padding:0 6px 0 8px}
+  .seg button{
+    background:none; border:0; color:var(--muted); font:inherit; font-size:13px;
+    padding:6px 11px; min-height:34px; border-radius:7px; cursor:pointer; touch-action:manipulation;
+  }
+  .seg button:hover{color:var(--text)}
+  .seg button[aria-pressed="true"]{background:var(--line); color:var(--text)}
+  .seats button{color:var(--text)}
+  .seats button .role{color:var(--muted)}
+  .sym{font-weight:700}
+  .sym.x{color:var(--x)} .sym.o{color:var(--o)} .sym.t{color:var(--t)} .sym.s{color:var(--s)}
+
+  .seatlist{display:grid; gap:6px}
+  .seatrow{display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; min-height:48px; font-size:14px}
+  .seatrow .st{color:var(--muted)}
+  .seatrow .st.on{color:var(--text)}
+  .mini{background:var(--line); color:var(--text); border:0; border-radius:8px; font:inherit; font-size:13px; padding:8px 12px; min-height:36px; cursor:pointer; touch-action:manipulation}
+  .mini:hover{background:var(--line-hi)}
+
+  .scores{display:grid; grid-template-columns:repeat(var(--n,2),1fr); gap:10px}
+  .score{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:10px 14px; display:flex; justify-content:space-between; align-items:center;
+    transition:border-color .2s, box-shadow .2s; min-width:0;
+  }
+  .score .who{font-size:13px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .score .who b{font-size:17px; margin-right:4px}
+  .score .n{font-size:24px; font-weight:700; font-variant-numeric:tabular-nums}
+  .scores.multi{gap:8px}
+  .scores.multi .score{padding:8px 10px}
+  .scores.multi .n{font-size:20px}
+  .score.x.active{border-color:var(--x); box-shadow:inset 0 0 0 1px var(--x)}
+  .score.o.active{border-color:var(--o); box-shadow:inset 0 0 0 1px var(--o)}
+  .score.t.active{border-color:var(--t); box-shadow:inset 0 0 0 1px var(--t)}
+  .score.s.active{border-color:var(--s); box-shadow:inset 0 0 0 1px var(--s)}
+  @media (max-width:440px){ .scores.n4{grid-template-columns:1fr 1fr} }
+
+  .status{min-height:22px; text-align:center; font-size:15px}
+  .status .hint{display:block; color:var(--muted); font-size:12px; margin-top:3px}
+
+  .board-wrap{position:relative; width:100%; aspect-ratio:1/1}
+  .board{display:grid; gap:8px; width:100%; height:100%}
+  .board[data-b="4"]{gap:7px}
+  .board[data-b="5"]{gap:6px}
+  .cell{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:0;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    touch-action:manipulation; transition:border-color .2s, background .2s;
+  }
+  .board[data-b="4"] .cell{border-radius:12px}
+  .board[data-b="5"] .cell{border-radius:10px}
+  .cell:disabled{cursor:default}
+  .cell:not(:disabled):hover{border-color:var(--line-hi); background:var(--panel-hi)}
+  .cell:focus-visible{outline:2px solid var(--line-hi); outline-offset:2px}
+  .cell svg{width:60%; height:60%; overflow:visible; pointer-events:none}
+
+  .mark{transform-box:fill-box; transform-origin:center; transition:opacity .25s ease, transform .25s ease}
+  .mark path,.mark circle{fill:none; stroke-width:11; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:0}
+  .mark.x path{stroke:var(--x)}
+  .mark.o circle{stroke:var(--o)}
+  .mark.t path{stroke:var(--t)}
+  .mark.s path{stroke:var(--s)}
+  .mark.new path,.mark.new circle{animation:draw .26s ease-out both}
+  .mark.new path:nth-child(2){animation-delay:.1s}
+  .cell.old .mark{opacity:.3}
+  .mark.vanish{opacity:0 !important; transform:scale(.55)}
+  .cell.win{border-color:var(--win); background:rgba(126,231,135,.07)}
+  .cell.win .mark{animation:pulse .5s ease 2}
+
+  .winline{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible}
+  .winline line{stroke:var(--win); stroke-linecap:round; stroke-dasharray:1; opacity:.9}
+  .winline line.show{animation:draw .35s ease-out both}
+
+  .actions{display:flex; justify-content:center; gap:10px}
+  .btn{
+    background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px;
+    font:inherit; font-size:15px; padding:10px 18px; min-height:44px; cursor:pointer; touch-action:manipulation;
+  }
+  .btn:hover{border-color:var(--line-hi); background:var(--panel-hi)}
+  .btn:disabled{opacity:.45; cursor:default}
+  .btn.primary{border-color:var(--win); color:var(--win)}
+  .btn.small{font-size:14px; padding:6px 14px; min-height:36px}
+
+  .note{color:var(--muted); font-size:13px; line-height:1.45; margin:0}
+  .err{color:var(--err)}
+
+  .sheet{position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:10;
+    padding:max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom))}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:100%; max-width:360px; max-height:100%; overflow:auto;
+    display:flex; flex-direction:column; gap:12px; align-items:center}
+  .qr{background:#fff; border-radius:12px; padding:12px; width:240px; max-width:100%}
+  .qr svg{display:block; width:100%; height:auto}
+  .urlbox{width:100%; font:inherit; font-size:16px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px}
+  .row{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%}
+  .card .note{text-align:center}
+
+  @keyframes draw{from{stroke-dashoffset:1} to{stroke-dashoffset:0}}
+  @keyframes pulse{0%,100%{transform:scale(1)} 50%{transform:scale(1.12)}}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important; transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Infinite Tic-Tac-Toe</h1>
+    <p class="rules" id="rules"></p>
+  </header>
+
+  <!-- Start screen -->
+  <section class="view" id="home" hidden>
+    <button type="button" class="big" id="goLocal"><b>Play on this device</b><span>Pass the phone around, or play against the computer.</span></button>
+    <button type="button" class="big" id="goOnline"><b>Play online</b><span>Friends join from their own phones with a QR code or link.</span></button>
+  </section>
+
+  <!-- Online game setup (host) -->
+  <section class="view" id="setup" hidden>
+    <div class="topbar"><button type="button" class="link" id="setupBack">‹ Back</button></div>
+    <h2>Create an online game</h2>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Number of players">
+        <span class="lbl">Players</span>
+        <button type="button" data-ocount="2">2</button>
+        <button type="button" data-ocount="3">3</button>
+        <button type="button" data-ocount="4">4</button>
+      </div>
+      <div class="seg" role="group" aria-label="Computer difficulty">
+        <span class="lbl">Computer</span>
+        <button type="button" data-olevel="easy">Easy</button>
+        <button type="button" data-olevel="medium">Medium</button>
+        <button type="button" data-olevel="hard">Hard</button>
+      </div>
+    </div>
+    <p class="note">You play X and host the game. Share the QR code or link; friends take the free seats. You can give empty seats to the computer.</p>
+    <button type="button" class="btn primary" id="createGame">Create game</button>
+    <p class="note err" id="setupErr"></p>
+  </section>
+
+  <!-- Game -->
+  <section class="view" id="game" hidden>
+    <div class="topbar">
+      <button type="button" class="link" id="menuBtn">‹ Menu</button>
+      <div class="right" id="onlineBar" hidden>
+        <span class="chip" id="codeChip"></span>
+        <button type="button" class="btn small" id="shareBtn">Share</button>
+      </div>
+    </div>
+
+    <div class="controls" id="localControls">
+      <div class="seg" role="group" aria-label="Number of players">
+        <span class="lbl">Players</span>
+        <button type="button" data-count="2">2</button>
+        <button type="button" data-count="3">3</button>
+        <button type="button" data-count="4">4</button>
+      </div>
+      <div class="seg" role="group" aria-label="Mode" id="modeSeg">
+        <button type="button" data-mode="pvp">2 Players</button>
+        <button type="button" data-mode="cpu">vs Computer</button>
+      </div>
+      <div class="seg seats" role="group" aria-label="Who plays each seat" id="seatSeg"></div>
+      <div class="seg" role="group" aria-label="Difficulty" id="levelSeg">
+        <button type="button" data-level="easy">Easy</button>
+        <button type="button" data-level="medium">Medium</button>
+        <button type="button" data-level="hard">Hard</button>
+      </div>
+      <div class="seg" role="group" aria-label="Your side" id="sideSeg">
+        <button type="button" data-side="0">Play X</button>
+        <button type="button" data-side="1">Play O</button>
+      </div>
+    </div>
+
+    <div class="view" id="lobby" hidden>
+      <div class="seatlist" id="seatList"></div>
+      <button type="button" class="btn primary" id="startBtn">Start game</button>
+    </div>
+
+    <div class="seatlist" id="offlineBar" hidden></div>
+
+    <div class="scores" id="scores"></div>
+
+    <div class="status" id="status" aria-live="polite"></div>
+
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <svg class="winline" id="winsvg" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+        <line id="winline" pathLength="1" x1="0" y1="0" x2="0" y2="0" visibility="hidden"/>
+      </svg>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" id="newRound">New round</button>
+    </div>
+  </section>
+</main>
+
+<!-- Share panel -->
+<div class="sheet" id="shareSheet" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <h2 id="shareTitle">Invite players</h2>
+    <div class="qr" id="qr"></div>
+    <input class="urlbox" id="shareUrl" readonly aria-label="Game link">
+    <div class="row">
+      <button type="button" class="btn" id="copyBtn">Copy link</button>
+      <button type="button" class="btn" id="nativeShare" hidden>Share…</button>
+      <button type="button" class="btn" id="closeShare">Close</button>
+    </div>
+    <p class="note" id="shareNote"></p>
+  </div>
+</div>
+
+<!-- Libraries: PeerJS (phone-to-phone connection) and a QR code generator. Pinned, with integrity hashes. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<script>
+// ENGINE START: pure game logic and AI (no DOM access)
+// Players are indices 0..n-1 (0 = X, 1 = O, 2 = Triangle, 3 = Square).
+// marks[p] is the queue of player p's cells, oldest first.
+const MAX_MARKS = 3;
+const WIN_LEN = 3;
+const BOARD_FOR = { 2:3, 3:4, 4:5 }; // board side length per player count
+
+function makeGame(n){
+  const B = BOARD_FOR[n], K = WIN_LEN, size = B * B;
+  const lines = [];
+  for (let r = 0; r < B; r++) for (let c = 0; c < B; c++){
+    for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]){
+      const er = r + dr * (K - 1), ec = c + dc * (K - 1);
+      if (er < 0 || er >= B || ec < 0 || ec >= B) continue;
+      const L = [];
+      for (let k = 0; k < K; k++) L.push((r + dr * k) * B + (c + dc * k));
+      lines.push(L);
+    }
+  }
+  const through = Array.from({ length:size }, () => []);
+  for (const L of lines) for (const c of L) through[c].push(L);
+  // Centre-out move ordering improves alpha-beta pruning.
+  const mid = (B - 1) / 2;
+  const dist = i => Math.hypot(Math.floor(i / B) - mid, i % B - mid);
+  const order = B === 3 ? [4,0,2,6,8,1,3,5,7] : [...Array(size).keys()].sort((a, b) => dist(a) - dist(b));
+  return { n, B, K, M:MAX_MARKS, size, lines, through, order };
+}
+
+function nextPlayer(G, p){ return (p + 1) % G.n; }
+
+// Empty cells. A player's oldest mark is still on the board when they choose, so it is not playable.
+function legalMoves(G, m){
+  const occ = new Set(m.flat());
+  return G.order.filter(c => !occ.has(c));
+}
+
+// Rule: the oldest mark is removed first, then the new one is placed, then the win check runs.
+function applyMove(G, m, p, cell){
+  const q = m[p].slice();
+  const removed = q.length === G.M ? q.shift() : null;
+  q.push(cell);
+  const marks = m.slice();
+  marks[p] = q;
+  return { marks, removed };
+}
+
+// A win can only appear through the cell just placed.
+function winningLine(G, q, cell){
+  for (const L of G.through[cell]) if (L.every(c => q.includes(c))) return L;
+  return null;
+}
+
+// Horizon heuristic for player p: open lines (no other player's mark) weighted by own marks.
+function lineScore(G, m, p){
+  const mine = m[p].length === G.M ? m[p].slice(1) : m[p]; // oldest vanishes on p's next move
+  const others = new Set();
+  m.forEach((q, j) => { if (j !== p) q.forEach(c => others.add(c)); });
+  let s = 0;
+  for (const L of G.lines){
+    if (L.some(c => others.has(c))) continue;
+    const k = L.filter(c => mine.includes(c)).length;
+    s += k === 2 ? 10 : k === 1 ? 1 : 0;
+  }
+  return s;
+}
+
+const WIN = 1000;
+
+// ----- 2 players: negamax with alpha-beta (unchanged behaviour) -----
+function evaluate2(G, m, p){ return lineScore(G, m, p) - lineScore(G, m, nextPlayer(G, p)); }
+function negamax(G, m, p, depth, alpha, beta, ply){
+  if (depth === 0) return evaluate2(G, m, p);
+  let best = -Infinity;
+  for (const c of legalMoves(G, m)){
+    const nm = applyMove(G, m, p, c).marks;
+    const v = winningLine(G, nm[p], c) ? WIN - ply : -negamax(G, nm, nextPlayer(G, p), depth - 1, -beta, -alpha, ply + 1);
+    if (v > best) best = v;
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+function bestMove2(G, m, p, depth, rand){
+  let best = -Infinity, cands = [];
+  for (const c of legalMoves(G, m)){
+    const nm = applyMove(G, m, p, c).marks;
+    const v = winningLine(G, nm[p], c) ? WIN : -negamax(G, nm, nextPlayer(G, p), depth - 1, -Infinity, Infinity, 1);
+    if (v > best){ best = v; cands = [c]; }
+    else if (v === best) cands.push(c);
+  }
+  return cands[Math.floor(rand() * cands.length)];
+}
+
+// ----- 3-4 players: "paranoid" search (the mover against everyone else) -----
+// Iterative deepening under a time budget, so the page never freezes for long.
+const ABORT = {};
+function evalParanoid(G, m, root){
+  let opp = 0;
+  for (let j = 0; j < G.n; j++) if (j !== root) opp = Math.max(opp, lineScore(G, m, j));
+  return lineScore(G, m, root) - opp;
+}
+function paranoid(G, m, cur, root, depth, alpha, beta, ply, ctx){
+  if ((++ctx.nodes & 1023) === 0 && Date.now() > ctx.deadline) throw ABORT;
+  if (depth === 0) return evalParanoid(G, m, root);
+  const maxing = cur === root;
+  let best = maxing ? -Infinity : Infinity;
+  for (const c of legalMoves(G, m)){
+    const nm = applyMove(G, m, cur, c).marks;
+    let v;
+    if (winningLine(G, nm[cur], c)) v = maxing ? WIN - ply : -(WIN - ply);
+    else v = paranoid(G, nm, nextPlayer(G, cur), root, depth - 1, alpha, beta, ply + 1, ctx);
+    if (maxing){ if (v > best) best = v; if (v > alpha) alpha = v; }
+    else { if (v < best) best = v; if (v < beta) beta = v; }
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+// Paranoid search assumes the other players never help each other, so on its own it would
+// give up on threats it cannot stop alone. So before searching, rate each move by the threats
+// it leaves: the opponent k seats later can be blocked by the k-1 players moving before them,
+// so only winning cells beyond that count are "unstoppable".
+// Key: unstoppable cells for the next opponent, then the one after, ..., then total open cells.
+function threatKey(G, m, p){
+  const key = [];
+  let total = 0;
+  for (let k = 1; k < G.n; k++){
+    const j = (p + k) % G.n;
+    const cells = legalMoves(G, m).filter(c => winningLine(G, applyMove(G, m, j, c).marks[j], c)).length;
+    key.push(Math.max(0, cells - (k - 1)));
+    total += cells;
+  }
+  key.push(total);
+  return key;
+}
+function compareKeys(a, b){
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+// Keep only the moves that leave the least dangerous threats.
+function safeMoves(G, m, p){
+  let best = null, out = [];
+  for (const c of legalMoves(G, m)){
+    const key = threatKey(G, applyMove(G, m, p, c).marks, p);
+    const cmp = best ? compareKeys(key, best) : -1;
+    if (cmp < 0){ best = key; out = [c]; }
+    else if (cmp === 0) out.push(c);
+  }
+  return out;
+}
+function bestMoveMulti(G, m, p, maxDepth, timeMs, rand){
+  for (const c of legalMoves(G, m)) if (winningLine(G, applyMove(G, m, p, c).marks[p], c)) return c;
+  const moves = safeMoves(G, m, p);
+  if (moves.length === 1) return moves[0];
+  const ctx = { nodes:0, deadline:Date.now() + timeMs };
+  let result = [moves[Math.floor(rand() * moves.length)]];
+  for (let d = 1; d <= maxDepth; d++){
+    try {
+      let best = -Infinity, cands = [];
+      for (const c of moves){
+        const nm = applyMove(G, m, p, c).marks;
+        // alpha = best - 1 keeps ties exact (scores are integers) while still pruning.
+        const v = paranoid(G, nm, nextPlayer(G, p), p, d - 1, best - 1, Infinity, 1, ctx);
+        if (v > best){ best = v; cands = [c]; }
+        else if (v === best) cands.push(c);
+      }
+      result = cands;
+      if (best >= WIN - maxDepth) break; // forced win found
+    } catch (e){
+      if (e !== ABORT) throw e;
+      break; // budget spent: keep the last fully searched depth
+    }
+  }
+  return result[Math.floor(rand() * result.length)];
+}
+
+function immediateWin(G, m, p){
+  return legalMoves(G, m).find(c => winningLine(G, applyMove(G, m, p, c).marks[p], c)) ?? null;
+}
+
+function cpuMove(G, m, p, level, rand = Math.random){
+  const moves = legalMoves(G, m);
+  const randomMove = () => moves[Math.floor(rand() * moves.length)];
+  if (level === 'easy'){
+    const w = immediateWin(G, m, p);
+    return w !== null ? w : randomMove();
+  }
+  if (level === 'medium' && rand() < 0.3) return randomMove();
+  if (G.n === 2) return bestMove2(G, m, p, level === 'medium' ? 4 : 9, rand);
+  return level === 'medium'
+    ? bestMoveMulti(G, m, p, G.n, 150, rand)   // about one full turn cycle ahead
+    : bestMoveMulti(G, m, p, 8, 400, rand);    // as deep as 0.4 s allows
+}
+// ENGINE END
+
+// ---------- UI ----------
+const ANIM_MS = 300;      // input lock while a mark is placed or removed
+const CPU_DELAY_MS = 400; // "thinking" pause before the computer moves
+const NAME = ['X', 'O', 'Triangle', 'Square'];
+const SYM  = ['X', 'O', '▲', '■'];
+const CLS  = ['x', 'o', 't', 's'];
+const SVG = [
+  '<svg viewBox="0 0 100 100"><g class="mark x new"><path pathLength="1" d="M22 22 L78 78"/><path pathLength="1" d="M78 22 L22 78"/></g></svg>',
+  '<svg viewBox="0 0 100 100"><g class="mark o new"><circle pathLength="1" cx="50" cy="50" r="30" transform="rotate(-90 50 50)"/></g></svg>',
+  '<svg viewBox="0 0 100 100"><g class="mark t new"><path pathLength="1" d="M50 19 L83 77 L17 77 Z"/></g></svg>',
+  '<svg viewBox="0 0 100 100"><g class="mark s new"><path pathLength="1" d="M23 23 H77 V77 H23 Z"/></g></svg>',
+];
+
+const S = {
+  n:2, G:null, localN:2,
+  mode:'pvp', human:0,                 // local 2-player settings
+  seatCpu:[false, true, true, true],   // local 3-4 player settings
+  level:'hard',
+  marks:[], turn:0, round:1, scores:[], winner:null, line:null,
+  busy:false, token:0,
+  // online only
+  seats:null,      // [{kind:'host'|'human'|'cpu'|'open', on:bool}]
+  phase:null,      // 'connecting' | 'lobby' | 'playing'
+  pending:false,   // a guest's move is on its way to the host
+  oN:2, oLevel:'hard',
+};
+let NET = null;    // online session, or null when playing on this device
+
+const $ = id => document.getElementById(id);
+const boardEl = $('board');
+const scoresEl = $('scores');
+const statusEl = $('status');
+const winSvg = $('winsvg');
+const winLineEl = $('winline');
+const seatSeg = $('seatSeg');
+let cells = [];
+let rendered = [];
+
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} },
+};
+
+function showView(v){
+  for (const id of ['home', 'setup', 'game']) $(id).hidden = id !== v;
+  if (v !== 'game') $('rules').textContent = 'Each player keeps only 3 marks. Placing a 4th removes your oldest one. No draws: first to 3 in a row wins.';
+  if (v === 'setup') renderSetup();
+}
+
+// ----- seats and turns -----
+function isCpuSeat(i){
+  if (NET) return !!S.seats && !!S.seats[i] && S.seats[i].kind === 'cpu';
+  return S.n === 2 ? (S.mode === 'cpu' && i !== S.human) : S.seatCpu[i];
+}
+function isCpuTurn(){ return isCpuSeat(S.turn); }
+function anyCpu(){ for (let i = 0; i < S.n; i++) if (isCpuSeat(i)) return true; return false; }
+function canMoveHere(){
+  if (!NET) return !isCpuTurn();
+  return S.phase === 'playing' && S.turn === NET.mySeat && !S.pending && (NET.role === 'host' || NET.linked);
+}
+
+function buildBoard(){
+  const B = S.G.B;
+  boardEl.innerHTML = '';
+  boardEl.dataset.b = B;
+  boardEl.style.gridTemplateColumns = `repeat(${B},1fr)`;
+  boardEl.style.gridTemplateRows = `repeat(${B},1fr)`;
+  cells = [];
+  rendered = Array(S.G.size).fill(null);
+  for (let i = 0; i < S.G.size; i++){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cell';
+    b.addEventListener('click', () => onCellClick(i));
+    boardEl.appendChild(b);
+    cells.push(b);
+  }
+  winSvg.setAttribute('viewBox', `0 0 ${B * 100} ${B * 100}`);
+  winLineEl.style.strokeWidth = 2 * B;
+  winLineEl.setAttribute('visibility', 'hidden');
+}
+
+function buildScores(){
+  scoresEl.innerHTML = '';
+  scoresEl.style.setProperty('--n', S.n);
+  scoresEl.className = 'scores n' + S.n + (S.n > 2 ? ' multi' : '');
+  for (let i = 0; i < S.n; i++){
+    const d = document.createElement('div');
+    d.className = 'score ' + CLS[i];
+    d.innerHTML = `<span class="who"><b class="sym ${CLS[i]}">${SYM[i]}</b><span class="tag"></span></span><span class="n">0</span>`;
+    scoresEl.appendChild(d);
+  }
+}
+
+function buildSeats(){
+  seatSeg.innerHTML = '<span class="lbl">Seats</span>';
+  for (let i = 0; i < 4; i++){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.seat = i;
+    b.addEventListener('click', () => { S.seatCpu[i] = !S.seatCpu[i]; resetAll(); });
+    seatSeg.appendChild(b);
+  }
+}
+
+// ----- game flow -----
+function onCellClick(i){
+  if (S.busy || S.winner !== null || !canMoveHere()) return;
+  if (NET && NET.role === 'guest'){
+    if (!legalMoves(S.G, S.marks).includes(i)) return;
+    S.pending = true;
+    sendToHost({ t:'move', cell:i });
+    render();
+    return;
+  }
+  play(i);
+}
+
+function play(cell){
+  if (!legalMoves(S.G, S.marks).includes(cell)) return;
+  const p = S.turn;
+  const { marks } = applyMove(S.G, S.marks, p, cell);
+  S.marks = marks;
+  const L = winningLine(S.G, marks[p], cell);
+  if (L){ S.winner = p; S.line = L; S.scores[p]++; }
+  else S.turn = nextPlayer(S.G, p);
+
+  S.busy = true;
+  broadcast();
+  render();
+  const tok = S.token;
+  setTimeout(() => {
+    if (tok !== S.token) return;
+    S.busy = false;
+    render();
+    maybeCpu();
+  }, ANIM_MS);
+}
+
+function maybeCpu(){
+  if (S.winner !== null || !isCpuTurn()) return;
+  if (NET && (NET.role !== 'host' || S.phase !== 'playing')) return; // only the host runs computer seats
+  const tok = S.token;
+  setTimeout(() => {
+    if (tok !== S.token || S.winner !== null || !isCpuTurn()) return;
+    play(cpuMove(S.G, S.marks, S.turn, S.level));
+  }, CPU_DELAY_MS);
+}
+
+function startRound(){
+  S.token++; // cancels any pending animation or computer move
+  S.marks = Array.from({ length:S.n }, () => []);
+  S.turn = (S.round - 1) % S.n; // first move rotates through the players each round
+  S.winner = null; S.line = null; S.busy = false;
+  broadcast();
+  render();
+  maybeCpu();
+}
+function newRound(){ S.round++; startRound(); }
+function resetAll(){ S.scores = Array(S.n).fill(0); S.round = 1; startRound(); }
+function setPlayerCount(n){
+  S.n = n;
+  S.localN = n;
+  S.G = makeGame(n);
+  buildBoard();
+  buildScores();
+  resetAll();
+}
+
+// ----- rendering -----
+function render(){
+  if (!S.G) return;
+  const G = S.G, n = S.n, won = S.winner !== null;
+  const owner = Array(G.size).fill(null);
+  S.marks.forEach((q, p) => q.forEach(c => { owner[c] = p; }));
+  const oldest = new Set();
+  if (!won) S.marks.forEach(q => { if (q.length === G.M) oldest.add(q[0]); });
+  const locked = S.busy || won || !canMoveHere();
+
+  cells.forEach((b, i) => {
+    const o = owner[i];
+    if (o !== rendered[i]){
+      if (o !== null){
+        b.innerHTML = SVG[o];
+      } else {
+        const g = b.querySelector('.mark');
+        if (g){
+          g.classList.add('vanish');
+          setTimeout(() => { if (rendered[i] === null) b.innerHTML = ''; }, 260);
+        }
+      }
+      rendered[i] = o;
+    }
+    b.classList.toggle('old', oldest.has(i));
+    b.classList.toggle('win', !!S.line && S.line.includes(i));
+    b.disabled = locked || o !== null;
+    const r = Math.floor(i / G.B) + 1, c = i % G.B + 1;
+    b.setAttribute('aria-label', `Row ${r}, column ${c}: ${o !== null ? NAME[o] + (oldest.has(i) ? ' (vanishes next)' : '') : 'empty'}`);
+  });
+
+  // win line overlay, from the first to the last cell of the winning line
+  if (S.line){
+    const pt = i => [50 + 100 * (i % G.B), 50 + 100 * Math.floor(i / G.B)];
+    const a = S.line[0], z = S.line[S.line.length - 1];
+    let [x1, y1] = pt(a), [x2, y2] = pt(z);
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ext = 30;
+    x1 -= dx / len * ext; y1 -= dy / len * ext; x2 += dx / len * ext; y2 += dy / len * ext;
+    if (winLineEl.getAttribute('visibility') === 'hidden'){
+      winLineEl.setAttribute('x1', x1); winLineEl.setAttribute('y1', y1);
+      winLineEl.setAttribute('x2', x2); winLineEl.setAttribute('y2', y2);
+      winLineEl.setAttribute('visibility', 'visible');
+      winLineEl.classList.remove('show'); void winLineEl.getBBox(); winLineEl.classList.add('show');
+    }
+  } else {
+    winLineEl.setAttribute('visibility', 'hidden');
+    winLineEl.classList.remove('show');
+  }
+
+  // scores and turn indicator
+  [...scoresEl.children].forEach((el, p) => {
+    el.querySelector('.n').textContent = S.scores[p] ?? 0;
+    el.querySelector('.tag').textContent = scoreTag(p);
+    el.classList.toggle('active', !won && S.turn === p && (!NET || S.phase === 'playing'));
+  });
+
+  const [msg, hint] = NET ? onlineStatus() : localStatus();
+  statusEl.textContent = msg;
+  if (hint){
+    const h = document.createElement('span');
+    h.className = 'hint';
+    h.textContent = hint;
+    statusEl.appendChild(h);
+  }
+
+  $('rules').textContent = n === 2
+    ? 'Each player keeps only 3 marks. Placing a 4th removes your oldest one (shown dimmed). No draws: first to 3 in a row wins.'
+    : `${n} players on a ${G.B}×${G.B} board. Each player keeps only 3 marks; placing a 4th removes your oldest one (shown dimmed). No draws: first to 3 in a row wins.`;
+
+  const nr = $('newRound');
+  nr.classList.toggle('primary', won);
+  nr.hidden = !!NET && !(NET.role === 'host' && S.phase === 'playing');
+
+  // local controls
+  $('localControls').hidden = !!NET;
+  if (!NET){
+    document.querySelectorAll('[data-count]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.count === n));
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
+    document.querySelectorAll('[data-level]').forEach(b => b.setAttribute('aria-pressed', b.dataset.level === S.level));
+    document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.side === S.human));
+    seatSeg.querySelectorAll('[data-seat]').forEach(b => {
+      const i = +b.dataset.seat;
+      b.hidden = i >= n;
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', `${NAME[i]}: ${S.seatCpu[i] ? 'Computer' : 'Human'} (click to switch)`);
+      b.innerHTML = `<span class="sym ${CLS[i]}">${SYM[i]}</span> <span class="role">${S.seatCpu[i] ? 'CPU' : 'Human'}</span>`;
+    });
+    $('modeSeg').hidden = n !== 2;
+    $('sideSeg').hidden = !(n === 2 && S.mode === 'cpu');
+    seatSeg.hidden = n === 2;
+    $('levelSeg').hidden = !anyCpu();
+  }
+
+  // online bar and lobby
+  $('onlineBar').hidden = !NET;
+  if (NET){
+    $('codeChip').innerHTML = '';
+    const dot = document.createElement('span');
+    const up = NET.role === 'host' ? NET.status === 'online' : NET.linked;
+    dot.className = 'dot' + (up ? ' on' : '');
+    $('codeChip').append(dot, 'Game ' + NET.code.slice(0, 4) + '-' + NET.code.slice(4));
+  }
+  renderLobby();
+  renderOffline();
+}
+
+function scoreTag(p){
+  if (!NET){
+    if (S.n === 2 && S.mode === 'cpu') return p === S.human ? '(You)' : '(Computer)';
+    return S.n > 2 && S.seatCpu[p] ? '(CPU)' : '';
+  }
+  const s = S.seats && S.seats[p];
+  if (p === NET.mySeat) return '(You)';
+  if (!s) return '';
+  if (s.kind === 'cpu') return '(CPU)';
+  if (s.kind === 'open') return '(open)';
+  if (s.kind === 'human' && !s.on) return '(offline)';
+  return '';
+}
+
+function localStatus(){
+  const n = S.n, t = S.turn;
+  if (S.winner !== null){
+    const w = S.winner;
+    const msg = n === 2
+      ? (S.mode === 'cpu' ? (w === S.human ? 'You win!' : 'Computer wins') : `${NAME[w]} wins!`)
+      : `${NAME[w]}${isCpuSeat(w) ? ' (computer)' : ''} wins!`;
+    return [msg, 'Press New round to play again'];
+  }
+  if (isCpuTurn()) return [n === 2 ? 'Computer is thinking…' : `${NAME[t]} (computer) is thinking…`, ''];
+  const msg = n === 2 && S.mode === 'cpu' ? `Your move (${NAME[t]})` : `${NAME[t]} to move`;
+  return [msg, S.marks[t].length === S.G.M ? 'Your dimmed mark vanishes when you place a new one' : ''];
+}
+
+function onlineStatus(){
+  const host = NET.role === 'host', me = NET.mySeat, t = S.turn;
+  if (!host && !NET.linked) return [NET.msg || 'Connecting to the game…', ''];
+  if (S.phase === 'connecting' || !S.seats) return ['Joining the game…', ''];
+  const svc = host && NET.status !== 'online' ? (NET.msg || 'Connecting to the online service…') : '';
+  if (S.phase === 'lobby'){
+    if (host){
+      const ready = S.seats.filter(seatReady).length;
+      return ['Waiting for players', svc || `${ready} of ${S.n} seats ready. Tap Share to invite friends.`];
+    }
+    return me >= 0 ? [`You are ${NAME[me]}. Waiting for the host to start…`, ''] : ['This game is full. You are watching.', ''];
+  }
+  if (S.winner !== null){
+    const w = S.winner;
+    const msg = w === me ? 'You win!' : `${NAME[w]}${isCpuSeat(w) ? ' (computer)' : ''} wins!`;
+    return [msg, svc || (host ? 'Press New round to play again' : 'Waiting for the host to start a new round')];
+  }
+  const s = S.seats[t];
+  if (t === me){
+    if (S.pending) return ['Sending your move…', ''];
+    return [`Your move (${NAME[t]})`, svc || (S.marks[t].length === S.G.M ? 'Your dimmed mark vanishes when you place a new one' : '')];
+  }
+  if (s.kind === 'cpu') return [`${NAME[t]} (computer) is thinking…`, svc];
+  if (s.kind === 'open') return [`Waiting for someone to take ${NAME[t]}'s seat…`, svc || (host ? 'Tap Share to invite a player.' : '')];
+  if (s.kind === 'human' && !s.on) return [`Waiting for ${NAME[t]} to reconnect…`, svc || 'They can reopen the game link to rejoin.'];
+  return [`${NAME[t]} to move`, svc || (me < 0 ? 'You are watching' : '')];
+}
+
+function seatReady(s){ return s.kind === 'host' || s.kind === 'cpu' || (s.kind === 'human' && s.on); }
+
+function seatLabel(i){
+  const s = S.seats[i], me = i === NET.mySeat;
+  if (s.kind === 'host') return me ? 'You (host)' : 'Host';
+  if (s.kind === 'cpu') return 'Computer';
+  if (s.kind === 'open') return 'Waiting for a player…';
+  if (me) return 'You';
+  return s.on ? 'Player joined' : 'Player (offline)';
+}
+
+function renderLobby(){
+  const show = !!NET && S.phase === 'lobby' && !!S.seats;
+  $('lobby').hidden = !show;
+  if (!show) return;
+  const host = NET.role === 'host';
+  const list = $('seatList');
+  list.innerHTML = '';
+  S.seats.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'seatrow';
+    const left = document.createElement('span');
+    const sym = document.createElement('b');
+    sym.className = 'sym ' + CLS[i];
+    sym.textContent = SYM[i] + ' ';
+    const st = document.createElement('span');
+    st.className = 'st' + (seatReady(s) ? ' on' : '');
+    st.textContent = seatLabel(i);
+    left.append(sym, st);
+    row.appendChild(left);
+    if (host && s.kind !== 'host' && !(s.kind === 'human' && s.on)){
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini';
+      b.textContent = s.kind === 'open' ? 'Use computer' : s.kind === 'cpu' ? 'Open seat' : 'Free seat';
+      b.addEventListener('click', () => hostToggleSeat(i));
+      row.appendChild(b);
+    }
+    list.appendChild(row);
+  });
+  $('startBtn').hidden = !host;
+  $('startBtn').disabled = !S.seats.every(seatReady);
+}
+
+// Host only, during play: seats whose player has gone offline can be freed or given to the computer.
+function renderOffline(){
+  const bar = $('offlineBar');
+  const show = !!NET && NET.role === 'host' && S.phase === 'playing' && !!S.seats;
+  const idx = show ? S.seats.map((s, i) => i).filter(i => S.seats[i].kind === 'human' && !S.seats[i].on) : [];
+  bar.hidden = !idx.length;
+  bar.innerHTML = '';
+  for (const i of idx){
+    const row = document.createElement('div');
+    row.className = 'seatrow';
+    const left = document.createElement('span');
+    const sym = document.createElement('b');
+    sym.className = 'sym ' + CLS[i];
+    sym.textContent = SYM[i] + ' ';
+    const st = document.createElement('span');
+    st.className = 'st';
+    st.textContent = 'is offline';
+    left.append(sym, st);
+    const btns = document.createElement('span');
+    btns.className = 'row';
+    btns.style.width = 'auto';
+    for (const [label, cpu] of [['Free seat', false], ['Computer plays', true]]){
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mini';
+      b.textContent = label;
+      b.addEventListener('click', () => hostFreeSeat(i, cpu));
+      btns.appendChild(b);
+    }
+    row.append(left, btns);
+    bar.appendChild(row);
+  }
+}
+
+function renderSetup(){
+  document.querySelectorAll('[data-ocount]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ocount === S.oN));
+  document.querySelectorAll('[data-olevel]').forEach(b => b.setAttribute('aria-pressed', b.dataset.olevel === S.oLevel));
+}
+
+// ---------- ONLINE (PeerJS, phone to phone) ----------
+// The host's device holds the real game state: guests send moves, the host checks them with the
+// same rules, runs the computer seats and sends the whole state back to everyone.
+const PEER_PREFIX = 'inf-ttt-v1-';
+const CODE_RE = /^#play-([A-HJ-NP-Z2-9]{8})$/i;
+const STALE_MS = 15000;
+
+function randomCode(){
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  return [...crypto.getRandomValues(new Uint32Array(8))].map(x => A[x % A.length]).join('');
+}
+function randomToken(){
+  return [...crypto.getRandomValues(new Uint32Array(6))].map(x => x.toString(36).padStart(7, '0')).join('');
+}
+function setHash(code){ history.replaceState(null, '', '#play-' + code); }
+function clearHash(){ history.replaceState(null, '', location.pathname + location.search); }
+function onlineAvailable(){ return typeof Peer === 'function'; }
+
+function snapshot(){
+  return { t:'state', v:1, n:S.n, level:S.level, phase:S.phase, seats:S.seats, marks:S.marks,
+           turn:S.turn, round:S.round, scores:S.scores, winner:S.winner, line:S.line };
+}
+function broadcast(){
+  if (!NET || NET.role !== 'host') return;
+  const snap = snapshot();
+  for (const conn of NET.conns.keys()){
+    if (conn.open){ try { conn.send(snap); } catch {} }
+  }
+  store.set('ittt-host-' + NET.code, JSON.stringify({ tokens:NET.tokens, snap }));
+}
+
+function validSnap(s){
+  if (!s || typeof s !== 'object' || ![2, 3, 4].includes(s.n)) return false;
+  const size = BOARD_FOR[s.n] ** 2;
+  const isCell = c => Number.isInteger(c) && c >= 0 && c < size;
+  const isSeat = x => x === null || (Number.isInteger(x) && x >= 0 && x < s.n);
+  return Array.isArray(s.marks) && s.marks.length === s.n && s.marks.every(q => Array.isArray(q) && q.length <= MAX_MARKS && q.every(isCell))
+    && Number.isInteger(s.turn) && isSeat(s.turn)
+    && Array.isArray(s.scores) && s.scores.length === s.n && s.scores.every(x => Number.isInteger(x) && x >= 0)
+    && isSeat(s.winner)
+    && (s.line === null || (Array.isArray(s.line) && s.line.length === WIN_LEN && s.line.every(isCell)))
+    && Array.isArray(s.seats) && s.seats.length === s.n && s.seats.every(x => x && ['host', 'human', 'cpu', 'open'].includes(x.kind))
+    && ['lobby', 'playing'].includes(s.phase)
+    && ['easy', 'medium', 'hard'].includes(s.level)
+    && Number.isInteger(s.round) && s.round >= 1;
+}
+
+function applySnap(s){
+  if (!validSnap(s)) return false;
+  if (!S.G || S.G.n !== s.n){ S.n = s.n; S.G = makeGame(s.n); buildBoard(); buildScores(); }
+  const changed = JSON.stringify(s.marks) !== JSON.stringify(S.marks);
+  S.level = s.level; S.phase = s.phase;
+  S.seats = s.seats.map(x => ({ kind:x.kind, on:!!x.on }));
+  S.marks = s.marks.map(q => q.slice());
+  S.turn = s.turn; S.round = s.round; S.scores = s.scores.slice();
+  S.winner = s.winner; S.line = s.line ? s.line.slice() : null;
+  S.pending = false;
+  if (changed){
+    S.busy = true;
+    const tok = ++S.token;
+    setTimeout(() => { if (tok === S.token){ S.busy = false; render(); } }, ANIM_MS);
+  }
+  return true;
+}
+
+function leaveOnline(keepHash){
+  const net = NET;
+  if (!net) return;
+  NET = null;
+  net.timers.forEach(clearInterval);
+  if (net.role === 'host'){
+    store.del('ittt-host-' + net.code);
+    for (const conn of net.conns.keys()) if (conn.open){ try { conn.send({ t:'ended' }); } catch {} }
+  }
+  const peer = net.peer;
+  // give the "game ended" message a moment to leave before closing the connection
+  if (peer) setTimeout(() => { try { peer.destroy(); } catch {} }, net.role === 'host' ? 300 : 0);
+  S.seats = null; S.phase = null; S.pending = false;
+  S.token++;
+  if (!keepHash) clearHash();
+}
+
+// ----- host -----
+function createGame(){
+  if (!onlineAvailable()){ $('setupErr').textContent = 'Online play could not load. Check your internet connection and reload the page.'; return; }
+  $('setupErr').textContent = '';
+  leaveOnline(true);
+  S.n = S.oN; S.G = makeGame(S.n); S.level = S.oLevel;
+  S.seats = Array.from({ length:S.n }, (_, i) => ({ kind:i === 0 ? 'host' : 'open', on:i === 0 }));
+  S.phase = 'lobby';
+  buildBoard(); buildScores();
+  startHost(randomCode(), {});
+  showView('game');
+  resetAll();
+  openShare();
+}
+
+function resumeHost(code, rec){
+  if (!rec || !validSnap(rec.snap) || !onlineAvailable()) return false;
+  leaveOnline(true);
+  S.G = null;
+  applySnap(rec.snap);
+  S.busy = false;
+  S.seats.forEach(s => { if (s.kind === 'human') s.on = false; }); // everyone has to reconnect
+  startHost(code, rec.tokens || {});
+  showView('game');
+  render();
+  maybeCpu();
+  return true;
+}
+
+function startHost(code, tokens){
+  NET = { role:'host', code, mySeat:0, tokens, conns:new Map(), timers:[], peer:null, status:'connecting', msg:'' };
+  setHash(code);
+  openHostPeer(NET);
+  NET.timers.push(setInterval(hostSweep, 4000));
+}
+
+function openHostPeer(net){
+  if (NET !== net) return;
+  let peer;
+  try { peer = new Peer(PEER_PREFIX + net.code, { debug:0 }); }
+  catch { net.msg = 'Online play is not available right now.'; render(); return; }
+  net.peer = peer;
+  peer.on('open', () => { if (NET !== net || net.peer !== peer) return; net.status = 'online'; net.msg = ''; render(); });
+  peer.on('connection', conn => { if (NET === net) hostAccept(net, conn); });
+  peer.on('disconnected', () => {
+    if (NET !== net || net.peer !== peer || peer.destroyed) return;
+    net.status = 'reconnecting'; render();
+    setTimeout(() => { if (NET === net && net.peer === peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+  });
+  peer.on('error', e => {
+    if (NET !== net || net.peer !== peer) return;
+    if (e.type === 'unavailable-id'){
+      // The game code is still held by an earlier session of this game (e.g. after a reload). Try again shortly.
+      net.status = 'reconnecting'; net.msg = 'Reclaiming your game… this can take a few seconds.';
+      net.peer = null;
+      try { peer.destroy(); } catch {}
+      setTimeout(() => openHostPeer(net), 4000);
+    } else {
+      net.status = 'reconnecting';
+    }
+    render();
+  });
+}
+
+function hostAccept(net, conn){
+  net.conns.set(conn, { seat:-1, token:null, seen:Date.now() });
+  conn.on('data', msg => { if (NET === net) hostOnData(net, conn, msg); });
+  conn.on('close', () => hostDrop(net, conn));
+  conn.on('error', () => hostDrop(net, conn));
+}
+
+function hostOnData(net, conn, msg){
+  if (!msg || typeof msg !== 'object') return;
+  let info = net.conns.get(conn);
+  if (!info){ info = { seat:-1, token:null, seen:0 }; net.conns.set(conn, info); }
+  info.seen = Date.now();
+
+  if (msg.t === 'hello'){
+    const tok = typeof msg.token === 'string' && /^[a-z0-9]{20,64}$/.test(msg.token) ? msg.token : null;
+    if (!tok){ try { conn.close(); } catch {} return; }
+    info.token = tok;
+    let seat = Object.prototype.hasOwnProperty.call(net.tokens, tok) ? net.tokens[tok] : -1;
+    if (seat >= 0 && !(S.seats[seat] && S.seats[seat].kind === 'human')){ delete net.tokens[tok]; seat = -1; }
+    if (seat < 0){
+      const free = S.seats.findIndex(s => s.kind === 'open');
+      if (free >= 0){ seat = free; net.tokens[tok] = free; S.seats[free] = { kind:'human', on:true }; }
+    }
+    if (seat >= 0){
+      // the same player reconnecting: retire their older connection quietly
+      for (const [c, inf] of net.conns) if (c !== conn && inf.seat === seat){ inf.seat = -1; try { c.close(); } catch {} }
+      S.seats[seat].on = true;
+    }
+    info.seat = seat;
+    try { conn.send({ t:'welcome', seat }); } catch {}
+    broadcast();
+    render();
+  } else if (msg.t === 'move'){
+    const ok = info.seat >= 0 && S.phase === 'playing' && S.winner === null && info.seat === S.turn
+      && Number.isInteger(msg.cell) && legalMoves(S.G, S.marks).includes(msg.cell);
+    if (ok) play(msg.cell);
+    else { try { conn.send(snapshot()); } catch {} } // tell that guest the real state
+  } else if (msg.t === 'ping'){
+    try { conn.send({ t:'pong' }); } catch {}
+  }
+}
+
+function hostDrop(net, conn){
+  if (NET !== net) return;
+  const info = net.conns.get(conn);
+  net.conns.delete(conn);
+  if (!info || info.seat < 0) return;
+  for (const inf of net.conns.values()) if (inf.seat === info.seat) return;
+  const s = S.seats[info.seat];
+  if (s && s.kind === 'human') s.on = false;
+  broadcast();
+  render();
+}
+
+function hostSweep(){
+  const net = NET;
+  if (!net || net.role !== 'host') return;
+  const now = Date.now();
+  for (const [conn, info] of [...net.conns]){
+    if (now - info.seen > STALE_MS){ try { conn.close(); } catch {} hostDrop(net, conn); }
+  }
+  const p = net.peer;
+  if (p && p.destroyed){ net.peer = null; openHostPeer(net); }
+  else if (p && p.disconnected){ try { p.reconnect(); } catch {} }
+}
+
+function hostToggleSeat(i){
+  if (!NET || NET.role !== 'host' || S.phase !== 'lobby') return;
+  const s = S.seats[i];
+  if (s.kind === 'open') S.seats[i] = { kind:'cpu', on:true };
+  else if (s.kind === 'cpu') S.seats[i] = { kind:'open', on:false };
+  else if (s.kind === 'human' && !s.on){
+    S.seats[i] = { kind:'open', on:false };
+    for (const k of Object.keys(NET.tokens)) if (NET.tokens[k] === i) delete NET.tokens[k];
+  }
+  broadcast();
+  render();
+}
+
+function hostFreeSeat(i, cpu){
+  if (!NET || NET.role !== 'host' || S.phase !== 'playing') return;
+  const s = S.seats[i];
+  if (!s || s.kind !== 'human' || s.on) return;
+  for (const k of Object.keys(NET.tokens)) if (NET.tokens[k] === i) delete NET.tokens[k];
+  S.seats[i] = cpu ? { kind:'cpu', on:true } : { kind:'open', on:false };
+  if (!cpu){
+    // someone already watching (e.g. the same player on a different browser) takes the seat straight away
+    for (const [c, inf] of NET.conns){
+      if (inf.seat === -1 && inf.token && c.open){
+        inf.seat = i; NET.tokens[inf.token] = i; S.seats[i] = { kind:'human', on:true };
+        try { c.send({ t:'welcome', seat:i }); } catch {}
+        break;
+      }
+    }
+  }
+  broadcast();
+  render();
+  maybeCpu();
+}
+
+function hostStart(){
+  if (!NET || NET.role !== 'host' || S.phase !== 'lobby' || !S.seats.every(seatReady)) return;
+  S.phase = 'playing';
+  resetAll();
+}
+
+// ----- guest -----
+function guestToken(code){
+  const k = 'ittt-tok-' + code;
+  let t = store.get(k);
+  if (!t || !/^[a-z0-9]{20,64}$/.test(t)){ t = randomToken(); store.set(k, t); }
+  return t;
+}
+
+function startGuest(code){
+  leaveOnline(true);
+  NET = { role:'guest', code, mySeat:null, token:guestToken(code), peer:null, conn:null, linked:false,
+          seen:0, connecting:0, timers:[], msg:'Connecting to the game…' };
+  S.phase = 'connecting'; S.seats = null; S.pending = false;
+  S.winner = null; S.line = null;
+  if (!S.G){ S.n = 2; S.G = makeGame(2); buildBoard(); buildScores(); }
+  S.marks = Array.from({ length:S.n }, () => []);
+  setHash(code);
+  showView('game');
+  if (!onlineAvailable()){ NET.msg = 'Online play could not load. Check your internet connection and reload the page.'; render(); return; }
+  render();
+  openGuestPeer(NET);
+  NET.timers.push(setInterval(guestTick, 4000));
+}
+
+function openGuestPeer(net){
+  if (NET !== net) return;
+  let peer;
+  try { peer = new Peer({ debug:0 }); }
+  catch { net.msg = 'Online play is not available right now.'; render(); return; }
+  net.peer = peer;
+  peer.on('open', () => { if (NET === net && net.peer === peer) connectHost(net); });
+  peer.on('disconnected', () => {
+    if (NET !== net || net.peer !== peer || peer.destroyed) return;
+    setTimeout(() => { if (NET === net && net.peer === peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+  });
+  peer.on('error', e => {
+    if (NET !== net || net.peer !== peer) return;
+    if (e.type === 'peer-unavailable'){
+      net.linked = false; net.conn = null;
+      net.msg = 'Game not found, or the host is offline. Retrying…';
+    } else if (!net.linked){
+      net.msg = 'Connection problem. Retrying…';
+    }
+    render();
+  });
+}
+
+function connectHost(net){
+  if (net.conn){ const old = net.conn; net.conn = null; try { old.close(); } catch {} }
+  const conn = net.peer.connect(PEER_PREFIX + net.code, { reliable:true, serialization:'json' });
+  net.conn = conn;
+  net.connecting = Date.now();
+  conn.on('open', () => {
+    if (NET !== net || net.conn !== conn) return;
+    net.linked = true; net.seen = Date.now(); net.msg = '';
+    try { conn.send({ t:'hello', v:1, token:net.token }); } catch {}
+    render();
+  });
+  conn.on('data', msg => {
+    if (NET !== net || net.conn !== conn || !msg || typeof msg !== 'object') return;
+    net.seen = Date.now();
+    if (msg.t === 'welcome' && Number.isInteger(msg.seat)) net.mySeat = msg.seat;
+    else if (msg.t === 'state'){ if (applySnap(msg)) render(); }
+    else if (msg.t === 'ended') guestEnded(net);
+  });
+  const lost = () => { if (NET === net && net.conn === conn) hostLost(net); };
+  conn.on('close', lost);
+  conn.on('error', lost);
+}
+
+// The host ended the game on purpose: stop reconnecting.
+function guestEnded(net){
+  net.ended = true;
+  net.timers.forEach(clearInterval);
+  net.timers = [];
+  const c = net.conn;
+  net.conn = null;
+  net.linked = false;
+  net.msg = 'The host ended this game. Tap Menu to start a new one.';
+  try { c && c.close(); } catch {}
+  try { net.peer && net.peer.destroy(); } catch {}
+  render();
+}
+
+function hostLost(net){
+  if (net.ended) return;
+  net.linked = false;
+  net.conn = null;
+  S.pending = false;
+  net.msg = 'Lost connection to the host. Reconnecting…';
+  render();
+}
+
+function sendToHost(msg){
+  if (!NET || !NET.conn || !NET.linked) return;
+  try { NET.conn.send(msg); } catch { hostLost(NET); }
+}
+
+function guestTick(){
+  const net = NET;
+  if (!net || net.role !== 'guest' || net.ended) return;
+  const p = net.peer;
+  if (!p || p.destroyed){ openGuestPeer(net); return; }
+  if (p.disconnected){ try { p.reconnect(); } catch {} }
+  if (net.linked){
+    if (Date.now() - net.seen > STALE_MS){ const c = net.conn; hostLost(net); try { c && c.close(); } catch {} }
+    else sendToHost({ t:'ping' });
+  } else if (p.open && (!net.conn || Date.now() - net.connecting > 8000)){
+    connectHost(net);
+  }
+}
+
+// iPhone Safari pauses pages in the background: check the connection as soon as we're back.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !NET) return;
+  if (NET.role === 'host') hostSweep(); else guestTick();
+});
+
+// ----- share panel -----
+function shareUrl(){ return location.origin + location.pathname + '#play-' + NET.code; }
+function isPublicHost(){
+  return /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\]|10\.|192\.168\.)/.test(location.hostname) && !location.hostname.endsWith('.local');
+}
+function qrSvg(url){
+  const q = qrcode(0, 'M');
+  q.addData(url);
+  q.make();
+  const n = q.getModuleCount(), m = 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${n + 2 * m} ${n + 2 * m}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'QR code for the game link');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', '#000');
+  svg.appendChild(path);
+  return svg;
+}
+function openShare(){
+  if (!NET) return;
+  const url = shareUrl();
+  $('shareUrl').value = url;
+  const box = $('qr');
+  box.innerHTML = '';
+  if (typeof qrcode === 'function'){ try { box.appendChild(qrSvg(url)); } catch { box.textContent = 'QR code unavailable'; } }
+  else box.textContent = 'QR code unavailable (offline?)';
+  $('nativeShare').hidden = typeof navigator.share !== 'function';
+  $('copyBtn').textContent = 'Copy link';
+  $('shareNote').textContent = isPublicHost()
+    ? 'Scan with the iPhone camera, or send the link. Anyone with it can take a free seat.'
+    : 'This copy runs on this computer, so the link only works here. Publish the game online to share it with other phones.';
+  $('shareSheet').hidden = false;
+}
+function closeShare(){ $('shareSheet').hidden = true; }
+
+$('shareBtn').addEventListener('click', openShare);
+$('closeShare').addEventListener('click', closeShare);
+$('shareSheet').addEventListener('click', e => { if (e.target === $('shareSheet')) closeShare(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeShare(); });
+$('copyBtn').addEventListener('click', () => {
+  const url = $('shareUrl').value, btn = $('copyBtn');
+  const done = () => { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy link'; }, 1500); };
+  const fallback = () => { const i = $('shareUrl'); i.focus(); i.select(); try { document.execCommand('copy'); done(); } catch {} };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+  else fallback();
+});
+$('nativeShare').addEventListener('click', () => {
+  navigator.share({ title:'Infinite Tic-Tac-Toe', text:'Join my Infinite Tic-Tac-Toe game', url:$('shareUrl').value }).catch(() => {});
+});
+
+// ----- navigation -----
+let leaveArmed = 0;
+$('menuBtn').addEventListener('click', () => {
+  if (NET && Date.now() - leaveArmed > 3000){
+    // two taps to leave an online game, so it isn't left by accident
+    leaveArmed = Date.now();
+    $('menuBtn').textContent = NET.role === 'host' ? 'Tap again to end the game' : 'Tap again to leave';
+    setTimeout(() => { $('menuBtn').textContent = '‹ Menu'; }, 3000);
+    return;
+  }
+  leaveArmed = 0;
+  $('menuBtn').textContent = '‹ Menu';
+  leaveOnline(false);
+  S.token++;
+  showView('home');
+});
+$('goLocal').addEventListener('click', () => {
+  leaveOnline(false);
+  showView('game');
+  setPlayerCount(S.localN);
+});
+$('goOnline').addEventListener('click', () => {
+  $('setupErr').textContent = onlineAvailable() ? '' : 'Online play could not load. Check your internet connection and reload the page.';
+  showView('setup');
+});
+$('setupBack').addEventListener('click', () => showView('home'));
+$('createGame').addEventListener('click', createGame);
+$('startBtn').addEventListener('click', hostStart);
+document.querySelectorAll('[data-ocount]').forEach(b => b.addEventListener('click', () => { S.oN = +b.dataset.ocount; renderSetup(); }));
+document.querySelectorAll('[data-olevel]').forEach(b => b.addEventListener('click', () => { S.oLevel = b.dataset.olevel; renderSetup(); }));
+
+// Local game controls. Changing the player count, mode, difficulty, side or a seat resets the score.
+document.querySelectorAll('[data-count]').forEach(b => b.addEventListener('click', () => {
+  if (S.n === +b.dataset.count) return; setPlayerCount(+b.dataset.count);
+}));
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  if (S.mode === b.dataset.mode) return; S.mode = b.dataset.mode; resetAll();
+}));
+document.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => {
+  if (S.level === b.dataset.level) return; S.level = b.dataset.level; resetAll();
+}));
+document.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => {
+  if (S.human === +b.dataset.side) return; S.human = +b.dataset.side; resetAll();
+}));
+$('newRound').addEventListener('click', () => {
+  if (NET && (NET.role !== 'host' || S.phase !== 'playing')) return;
+  newRound();
+});
+
+// A game link (#play-CODE) joins that game; the host's own device resumes hosting it.
+function route(){
+  const m = location.hash.match(CODE_RE);
+  if (!m) return false;
+  const code = m[1].toUpperCase();
+  if (NET && NET.code === code) return true;
+  let rec = null;
+  try { rec = JSON.parse(store.get('ittt-host-' + code) || 'null'); } catch {}
+  if (!(rec && resumeHost(code, rec))) startGuest(code);
+  return true;
+}
+window.addEventListener('hashchange', route);
+
+buildSeats();
+if (!route()) showView('home');
+</script>
+</body>
+</html>
